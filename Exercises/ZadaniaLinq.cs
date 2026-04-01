@@ -74,9 +74,10 @@ public sealed class ZadaniaLinq
         var res = DaneUczelni.Przedmioty
             .Where(p => p.Kategoria == "Analytics")
             .Select(p => $"{p.Nazwa} {p.DataStartu}")
-            .DefaultIfEmpty("Nie znaleziono przedmiotu z kategorii Analytics")
-            .Take(1);
-        return res;
+            .FirstOrDefault("Nie istnieje przedmiot w kategorii Analytics");
+
+
+        return new List<string>() { res };
     }
 
     /// <summary>
@@ -115,12 +116,15 @@ public sealed class ZadaniaLinq
     /// </summary>
     public IEnumerable<string> Zadanie06_CzyWszyscyProwadzacyMajaKatedre()
     {
-        var res =  DaneUczelni.Prowadzacy
-            .All(p => !string.IsNullOrEmpty(p.Katedra))
-            .ToString()
-            .Select(c => c.ToString())
-            .DefaultIfEmpty("Nie, nie wszyscy prowadzący mają uzupełnioną nazwę katedry.");
-        return res;
+       
+        var res = DaneUczelni.Prowadzacy.
+            All(p => !string.IsNullOrEmpty(p.Katedra));
+        if (res)
+        { 
+            return new List<string> { "Tak wszyscy prowadzący mają uzupełnioną nazwę katedry." };
+        }
+        return new List<string> { "Nie, nie wszyscy prowadzący mają uzupełnioną nazwę katedry." };
+        
     }
 
     /// <summary>
@@ -137,6 +141,7 @@ public sealed class ZadaniaLinq
     {
         var res = DaneUczelni.Zapisy
             .Count(z => z.CzyAktywny);
+        
         return new List<string> 
         { 
             res.ToString()
@@ -155,9 +160,9 @@ public sealed class ZadaniaLinq
     public IEnumerable<string> Zadanie08_UnikalneMiastaStudentow()
     {
         var res = DaneUczelni.Studenci
-            .DistinctBy(s => s.Miasto)
             .OrderBy(s => s.Miasto)
-            .Select(s=> s.Miasto);
+            .Select(s=> s.Miasto)
+            .Distinct();
         return res;
     }
 
@@ -236,13 +241,17 @@ public sealed class ZadaniaLinq
     public IEnumerable<string> Zadanie12_ParyStudentPrzedmiot()
     {
         
-            var res = from zapis in DaneUczelni.Zapisy
-                join s in DaneUczelni.Studenci on zapis.StudentId equals s.Id
-                join p in DaneUczelni.Przedmioty on zapis.PrzedmiotId equals p.Id
-                select $"{s.Imie} {s.Nazwisko} - {p.Nazwa}";
-    
-            return res;
-        
+        var res = DaneUczelni.Zapisy
+            .Join(DaneUczelni.Studenci, 
+                z => z.StudentId, 
+                s => s.Id, 
+                (zapis, student) => new { zapis, student })
+            .SelectMany(
+                zs => DaneUczelni.Przedmioty.Where(p => p.Id == zs.zapis.PrzedmiotId),
+                (zs, przedmiot) => $"{zs.student.Imie} {zs.student.Nazwisko} - {przedmiot.Nazwa}"
+            );
+        return res;
+
     }
 
     /// <summary>
@@ -431,8 +440,7 @@ public sealed class ZadaniaLinq
             })
             .Select(x => $"{x.Imie} {x.Nazwisko} {x.Oceny.Average()}");
         return res;
-    }
-
+    } 
     /// <summary>
     /// Wyzwanie:
     /// Pokaż miasta studentów oraz liczbę aktywnych zapisów wykonanych przez studentów z danego miasta.
